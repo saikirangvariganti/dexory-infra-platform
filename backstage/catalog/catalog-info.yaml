@@ -1,0 +1,107 @@
+---
+# Backstage Service Catalogue — dexory-infra-platform
+# Demonstrates: developer portal integration, service ownership, TechDocs
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: dexory-infra-platform
+  description: Multi-cloud infrastructure platform (AWS EKS + Azure AKS)
+  annotations:
+    backstage.io/techdocs-ref: dir:.
+  tags:
+    - infrastructure
+    - kubernetes
+    - multi-cloud
+    - platform-engineering
+spec:
+  owner: platform-team
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: aws-eks-cluster
+  description: AWS EKS cluster module — Karpenter autoscaling, IRSA, KMS encryption
+  annotations:
+    backstage.io/techdocs-ref: dir:./terraform/modules/aws-eks
+    github.com/project-slug: saikirangvariganti/dexory-infra-platform
+    backstage.io/kubernetes-id: dexory-staging
+    backstage.io/kubernetes-namespace: kube-system
+  tags:
+    - aws
+    - eks
+    - terraform
+    - kubernetes
+spec:
+  type: infrastructure
+  lifecycle: production
+  owner: platform-team
+  system: dexory-infra-platform
+  dependsOn:
+    - resource:default/aws-vpc
+    - resource:default/kms-key
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: azure-aks-cluster
+  description: Azure AKS cluster module — Workload Identity, Container Insights, auto-upgrade
+  annotations:
+    backstage.io/techdocs-ref: dir:./terraform/modules/azure-aks
+    github.com/project-slug: saikirangvariganti/dexory-infra-platform
+    backstage.io/kubernetes-id: dexory-staging-azure
+  tags:
+    - azure
+    - aks
+    - terraform
+    - kubernetes
+spec:
+  type: infrastructure
+  lifecycle: production
+  owner: platform-team
+  system: dexory-infra-platform
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: infra-cli
+  description: Go CLI for cluster health checks, quota enforcement, and runbook execution
+  annotations:
+    github.com/project-slug: saikirangvariganti/dexory-infra-platform
+  tags:
+    - go
+    - cli
+    - developer-tooling
+spec:
+  type: tool
+  lifecycle: production
+  owner: platform-team
+  system: dexory-infra-platform
+  providesApis:
+    - infra-cli-api
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: infra-cli-api
+  description: infra-cli command interface for platform operations
+spec:
+  type: openapi
+  lifecycle: production
+  owner: platform-team
+  system: dexory-infra-platform
+  definition: |
+    openapi: "3.0.0"
+    info:
+      title: infra-cli API
+      version: "1.0"
+    paths:
+      /cluster/health:
+        get:
+          summary: Cluster health check
+      /quota/check:
+        get:
+          summary: Namespace quota check

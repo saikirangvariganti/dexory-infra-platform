@@ -1,0 +1,75 @@
+---
+# Terraform Apply — runs on merge to main with manual approval gate
+name: Terraform Apply
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'terraform/**'
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  TF_VERSION: "1.7.0"
+
+jobs:
+  apply-aws:
+    name: Apply — AWS EKS
+    runs-on: ubuntu-latest
+    environment: production  # requires manual approval via GitHub environment protection
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_APPLY_ROLE_ARN }}
+          aws-region: eu-west-2
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          cli_config_credentials_token: ${{ secrets.TF_CLOUD_TOKEN }}
+
+      - name: Terraform Init
+        working-directory: terraform/modules/aws-eks
+        run: terraform init
+
+      - name: Terraform Apply
+        working-directory: terraform/modules/aws-eks
+        run: terraform apply -auto-approve -input=false -var-file=../../environments/production.tfvars
+
+  apply-azure:
+    name: Apply — Azure AKS
+    runs-on: ubuntu-latest
+    environment: production
+    needs: apply-aws   # Azure applies after AWS succeeds
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          cli_config_credentials_token: ${{ secrets.TF_CLOUD_TOKEN }}
+
+      - name: Terraform Init
+        working-directory: terraform/modules/azure-aks
+        run: terraform init
+
+      - name: Terraform Apply
+        working-directory: terraform/modules/azure-aks
+        run: terraform apply -auto-approve -input=false -var-file=../../environments/production-azure.tfvars
